@@ -1,26 +1,25 @@
-# SilentNet Field Report: A Blockchain-Routed MaaS Infostealer
+# SilentNet
 
-**Research window:** 2026-07-20  
-**C2 status at the time:** live at `thisisafalsepositive.st` (185.178.208.191)  
-**Risk assessment:** HIGH - active malware-as-a-service platform with real victims and takedown-resistant command-and-control
+A stealer you can't stop by taking down its website, because it asks a **Polygon smart
+contract** where its server is. The people running it just change the address there.
 
----
+It gets to people as a Minecraft mod (Fabric or Forge) or a Java dropper pushed through
+DoubleClick ads. Then it takes passwords, cookies, Discord tokens, crypto wallets,
+Minecraft logins and screenshots. Several people run it as a service and make their own
+builds.
 
-## Report at a glance
+I looked at it on 20 July 2026. Its server was live then, at `thisisafalsepositive[.]st`
+(185.178.208.191).
 
-SilentNet is a working **MaaS infostealer** aimed at Windows machines. Victims reach it through Minecraft mod loaders (Fabric, Forge) or a Java dropper pushed via DoubleClick ads. The Python stealer is compiled with Nuitka/mypyc and finds its C2 through a **Polygon smart contract**, so the operator can rotate domains without relying on normal DNS or registrar control.
+What I got out of it:
 
-This report follows the malware side of the chain end to end: Java launcher internals, decompilation of 30 Python modules, payload decryption with a Fernet key recovered from the binary constant pool, and a four-version payload comparison. The admin panel's look was reconstructed from CSS and JS that nginx serves at `/static/*` to any visitor, with no authentication and no bypass needed; nothing behind the operator's login was accessed, and no endpoint was sent data or otherwise exercised.
+- 30 of its Python modules, recovered and decompiled
+- the encryption key, which was hardcoded and opens every version I saw
+- how it finds its server, and a script that watches the contract for changes
+- four versions in 90 minutes, so they were clearly watching
+- what the admin panel looks like, from the CSS and JS it serves to anyone
 
-**Headline results**
-
-- **30 Python source modules** recovered and decompiled.
-- A **hardcoded Fernet key** decrypts every observed payload version.
-- The **on-chain C2 resolver** makes domain takedowns ineffective.
-- The **admin panel's look** was rebuilt from CSS/JS nginx serves publicly at `/static/*`.
-- The operator pushed **four payload versions in 90 minutes**, showing active monitoring.
-
-### Repository map
+### Files
 
 | Path | What is inside |
 | --- | --- |
@@ -29,7 +28,7 @@ This report follows the malware side of the chain end to end: Java launcher inte
 
 ---
 
-## Victim-facing delivery chain
+## How it infects someone
 
 1. A victim clicks a malicious Minecraft mod download or a DoubleClick ad.
 2. **Stage 1** loads: an obfuscated Java JAR, mypyc-compiled, containing an AES-128-CBC-encrypted payload in a resource.
@@ -39,7 +38,7 @@ This report follows the malware side of the chain end to end: Java launcher inte
 6. Stolen data goes to `/shard/*`: passwords, cookies, Discord tokens, crypto wallets, Minecraft sessions, screenshots, and system details.
 7. Operators view victims at `/dashboard/` - live world map, connections table, build generator, Discord OAuth login, premium-tier gating.
 
-### What sets this family apart
+### What makes it different
 
 - **C2 resilience:** the domain lives in a Polygon smart contract, outside DNS and registrar takedown reach.
 - **Minecraft focus:** Fabric/Forge mod injection, session-token theft, and `.minecraft` scraping.
@@ -450,7 +449,7 @@ The 32-byte key that encrypts every CDN payload sits in the Nuitka constant pool
 
 It was verified against V1, V2, and V4, and HMAC-SHA256 verification passed for each. Every payload encrypted with this key, past or future, is decryptable - useful for anyone who captures a payload in transit and wants to analyse it without owning a live sample.
 
-The C2 domain is also readable directly from the public Polygon contract with a standard `eth_call` to `getDomain()` (selector `0xce6d41de`) - the same read-only call any defender's monitoring can make, and the one suggested under [Defensive guidance](#defensive-guidance) below.
+The C2 domain is also readable directly from the public Polygon contract with a standard `eth_call` to `getDomain()` (selector `0xce6d41de`) - the same read-only call any defender's monitoring can make, and the one suggested under [Defensive guidance](#how-to-defend-against-it) below.
 
 ---
 
@@ -549,7 +548,7 @@ Mozilla/5\.0 \(Windows NT 10\.0; Win64; x64\) AppleWebKit/537\.36
 
 ---
 
-## Defensive guidance
+## How to defend against it
 
 ### Do these first
 
